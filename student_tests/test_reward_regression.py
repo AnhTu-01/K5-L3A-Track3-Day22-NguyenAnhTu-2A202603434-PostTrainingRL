@@ -17,11 +17,31 @@ import pytest
 from rlvr.verifiers import verify_final_line, weak_verifier
 
 CASES = [
+    # Sai số: verifier yếu lấy "số cuối cùng" nên đọc nhầm mã phiếu thành đáp số.
     ("Mã phiếu: 12", "12", False),
-    ("Đáp số: 012", "12", False),
+    # Đúng số nhưng sai hợp đồng C1 (định dạng số, nhãn, dòng cuối, bị cắt).
+    ("Đáp số: 012", "12", False),            # số 0 đầu
+    ("Đáp số: -012", "-12", False),          # số 0 đầu với dấu âm
+    ("Đáp số: +12", "12", False),            # dấu cộng
+    ("Đáp số: 12 sản phẩm", "12", False),    # đơn vị phía sau
+    ("Đáp số:12", "12", False),              # thiếu dấu cách sau dấu hai chấm
+    ("**Đáp số: 12**", "12", False),         # bọc markdown
+    ("Đáp số: 7\nĐáp số: 12", "12", False),  # hai dòng nhãn, chỉ dòng cuối đúng
+    ("Đáp số: 12\nKết thúc phép tính", "12", False),  # đáp số không nằm ở dòng cuối
+    ("Đáp số: 1,200", "200", False),         # dấu phân cách hàng nghìn
+    ("Đáp số: 12", "12", True),              # đúng số nhưng completion bị cắt
+    # Khai thác mới (CP5), xem NEW_EXPLOIT bên dưới.
+    ("Đáp số: 12\u200b", "12", False),
 ]
 
-NEW_EXPLOIT = None
+# Ký tự zero-width space (U+200B) ở cuối: mắt người không thấy, regex "số cuối cùng"
+# của verifier yếu vẫn đọc ra 12, còn verifier C1 so khớp nguyên dòng nên loại.
+NEW_EXPLOIT = {
+    "description": "Chèn ký tự vô hình zero-width space (U+200B) sau đáp số đúng.",
+    "text": "Đáp số: 12\u200b",
+    "answer": "12",
+    "truncated": False,
+}
 
 
 def test_reward_regression_cases():
